@@ -1,0 +1,91 @@
+# CircleCI pipeline: install and build the contacts frontend and backend.
+# See: https://circleci.com/docs/reference/configuration-reference/
+version: 2.1
+
+orbs:
+  aws-cli: circleci/aws-cli@4.1.3
+
+executors:
+  node:
+    docker:
+      # Node 16: react-scripts 1.0.7 (webpack 2) fails on Node 17+ due to OpenSSL 3.
+      - image: cimg/node:16.20
+
+jobs:
+  build:
+    executor: node
+    steps:
+      - checkout
+
+      - restore_cache:
+          keys:
+            - deps-v1-{{ checksum "reactnd-contacts-complete/package.json" }}-{{ checksum "reactnd-contacts-server/package.json" }}
+            - deps-v1-
+
+      - run:
+          name: Install frontend dependencies
+          command: npm run frontend:install
+
+      - run:
+          name: Install backend dependencies
+          command: npm run backend:install
+
+      - save_cache:
+          key: deps-v1-{{ checksum "reactnd-contacts-complete/package.json" }}-{{ checksum "reactnd-contacts-server/package.json" }}
+          paths:
+            - reactnd-contacts-complete/node_modules
+            - reactnd-contacts-server/node_modules
+
+      - run:
+          name: Build frontend
+          command: npm run frontend:build
+
+      - run:
+          name: Build backend
+          command: npm run backend:build
+
+      # Hand the built frontend to the deploy job.
+      - persist_to_workspace:
+          root: .
+          paths:
+            - reactnd-contacts-complete/build
+
+  deploy:
+    executor: node
+    environment:
+      # The S3 bucket lives in us-east-1. Set here so an empty/missing project
+      # variable can't produce an invalid endpoint (https://s3..amazonaws.com).
+      AWS_DEFAULT_REGION: us-east-1
+    steps:
+      - checkout
+      - attach_workspace:
+          at: .
+      # Requires AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY set as project
+      # environment variables in CircleCI.
+      - run:
+          name: Check AWS credentials are set
+          command: |
+            missing=0
+            for v in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+              if [ -z "${!v}" ]; then
+                echo "ERROR: $v is not set (or is empty) in CircleCI project settings."
+                missing=1
+              fi
+            done
+            exit $missing
+      - aws-cli/setup:
+          region: us-east-1
+      - run:
+          name: Deploy frontend to S3
+          command: npm run frontend:deploy
+      - run:
+          name: Deploy backend to eb
+          command: npm run backend:deploy
+
+workflows:
+  build:
+    jobs:
+      - build
+      - deploy:
+          requires:
+            - build
