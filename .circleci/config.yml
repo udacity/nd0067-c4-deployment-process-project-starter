@@ -95,14 +95,27 @@ jobs:
             echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$BASH_ENV"
 
       - run:
-          name: Initialise EB application
-          # .elasticbeanstalk/ is gitignored, so recreate it in CI.
+          name: Write EB config for the existing application
+          # .elasticbeanstalk/ is gitignored, so recreate it in CI. Written by
+          # hand instead of `eb init`, which would try to create the
+          # application (elasticbeanstalk:CreateApplication) if it can't find it.
+          # The app and environment are created once, outside CI.
           working_directory: udagram/udagram-api
           command: |
             eb --version
-            eb init udagram-api \
-              --platform "Node.js 26 running on 64bit Amazon Linux 2023" \
-              --region us-east-1
+            mkdir -p .elasticbeanstalk
+            printf '%s\n' \
+              'branch-defaults:' \
+              '  default:' \
+              '    environment: udagram-api-env' \
+              'global:' \
+              '  application_name: udagram-api' \
+              '  default_platform: Node.js 26 running on 64bit Amazon Linux 2023' \
+              '  default_region: us-east-1' \
+              '  sc: null' \
+              '  workspace_type: Application' \
+              > .elasticbeanstalk/config.yml
+            cat .elasticbeanstalk/config.yml
 
       - run:
           name: Deploy frontend to S3
