@@ -118,6 +118,24 @@ jobs:
             cat .elasticbeanstalk/config.yml
 
       - run:
+          name: Check the EB environment is visible to these credentials
+          # Elastic Beanstalk returns an empty list (not an access error) for
+          # environments the caller can't see, which surfaces later as
+          # "Environment not Found". Fail early and say which identity is used.
+          command: |
+            aws sts get-caller-identity --query Arn --output text
+            found=$(aws elasticbeanstalk describe-environments \
+              --application-name udagram-api \
+              --environment-names udagram-api-env \
+              --query 'Environments[].[EnvironmentName,Status,Health]' \
+              --output text)
+            if [ -z "$found" ]; then
+              echo "ERROR: udagram-api-env not visible to the identity above in $AWS_REGION."
+              exit 1
+            fi
+            echo "$found"
+
+      - run:
           name: Deploy frontend to S3
           command: npm run frontend:deploy
 

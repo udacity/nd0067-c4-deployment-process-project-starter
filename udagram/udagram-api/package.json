@@ -14,7 +14,7 @@
     "prod": "npx tsc && node ./www/server.js",
     "lint": "eslint src",
     "clean": "rm -rf www/ || true",
-    "deploy": "npm run build && eb list && eb use udagram-api-env && eb deploy",
+    "deploy": "npm run build && eb list && eb deploy udagram-api-env",
     "build": "npm install . && npm run clean && tsc && cp -rf src/config www/config && cp -R .elasticbeanstalk www/.elasticbeanstalk && cp package.json www/package.json && cd www && zip -r Archive.zip . && cd ..",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
