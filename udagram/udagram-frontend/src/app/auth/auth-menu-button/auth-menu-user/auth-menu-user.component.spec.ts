@@ -1,8 +1,8 @@
 import { CUSTOM_ELEMENTS_SCHEMA } from '@angular/core';
-import { async, ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { AuthMenuUserComponent } from './auth-menu-user.component';
-import { ModalController } from '@ionic/angular';
+import { ModalController } from '@ionic/angular/lazy';
 
 describe('AuthMenuUserPage', () => {
   let component: AuthMenuUserComponent;
@@ -10,14 +10,11 @@ describe('AuthMenuUserPage', () => {
   let modalSpy;
   let modalCtrlSpy;
 
-  beforeEach(async(() => {
-    modalSpy = jasmine.createSpyObj('Modal', ['dismiss']);
-    modalCtrlSpy = jasmine.createSpyObj('ModalController', ['create']);
-    modalCtrlSpy.create.and.callFake(function () {
-        return modalSpy;
-    });
+  beforeEach(async () => {
+    modalSpy = { dismiss: vi.fn() };
+    modalCtrlSpy = { create: vi.fn(() => modalSpy), dismiss: vi.fn() };
 
-    TestBed.configureTestingModule({
+    await TestBed.configureTestingModule({
       providers: [
         {
           provide: ModalController,
@@ -28,7 +25,7 @@ describe('AuthMenuUserPage', () => {
       schemas: [CUSTOM_ELEMENTS_SCHEMA],
     })
     .compileComponents();
-  }));
+  });
 
   beforeEach(() => {
     fixture = TestBed.createComponent(AuthMenuUserComponent);

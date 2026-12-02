@@ -1,78 +1,158 @@
+# CircleCI pipeline: install, build and deploy Udagram.
+#   - Frontend (Angular/Ionic) -> S3 static site
+#   - API (Express/TypeScript)  -> Elastic Beanstalk
+# See: https://circleci.com/docs/reference/configuration-reference/
 version: 2.1
+
 orbs:
-  # orgs contain basc recipes and reproducible actions (install node, aws, etc.)
-  node: circleci/node@5.0.2
-  eb: circleci/aws-elastic-beanstalk@2.0.1
-  aws-cli: circleci/aws-cli@3.1.1
-  # different jobs are calles later in the workflows sections
+  aws-cli: circleci/aws-cli@4.1.3
+
+executors:
+  node:
+    docker:
+      # Both packages declare "engines": { "node": ">=26" }.
+      - image: cimg/node:26.13
+
+commands:
+  restore_deps:
+    steps:
+      - restore_cache:
+          keys:
+            - deps-v2-{{ checksum "udagram/udagram-frontend/package-lock.json" }}-{{ checksum "udagram/udagram-api/package-lock.json" }}
+            - deps-v2-
+
 jobs:
   build:
-    docker:
-      # the base image can run most needed actions with orbs
-      - image: "cimg/node:14.15"
+    executor: node
     steps:
-      # install node and checkout code
-      - node/install:
-          node-version: '14.15'         
       - checkout
-      # Use root level package.json to install dependencies in the frontend app
+      - restore_deps
+
       - run:
-          name: Install Front-End Dependencies
-          command: |
-            echo "NODE --version" 
-            echo $(node --version)
-            echo "NPM --version" 
-            echo $(npm --version)
-            npm run frontend:install
-      # TODO: Install dependencies in the the backend API          
+          name: Install frontend dependencies
+          command: npm run frontend:install
+
       - run:
-          name: Install API Dependencies
-          command: |
-           echo "TODO: Install dependencies in the the backend API  "
-      # TODO: Lint the frontend
+          name: Install API dependencies
+          command: npm run api:install
+
+      - save_cache:
+          key: deps-v2-{{ checksum "udagram/udagram-frontend/package-lock.json" }}-{{ checksum "udagram/udagram-api/package-lock.json" }}
+          paths:
+            - udagram/udagram-frontend/node_modules
+            - udagram/udagram-api/node_modules
+
       - run:
-          name: Front-End Lint
-          command: |
-            echo "TODO: Lint the frontend"
-      # TODO: Build the frontend app
+          name: Lint frontend
+          command: npm run frontend:lint
+
       - run:
-          name: Front-End Build
-          command: |
-            echo "TODO: Build the frontend app"
-      # TODO: Build the backend API      
+          name: Build frontend
+          command: npm run frontend:build
+
       - run:
-          name: API Build
+          name: Build API
+          # The API build copies .elasticbeanstalk into www/; it is gitignored,
+          # so create an empty one for the build-only job.
           command: |
-            echo "TODO: Build the backend API"
-  # deploy step will run only after manual approval
+            mkdir -p udagram/udagram-api/.elasticbeanstalk
+            npm run api:build
+
   deploy:
-    docker:
-      - image: "cimg/base:stable"
-      # more setup needed for aws, node, elastic beanstalk
+    executor: node
+    environment:
+      # Set here so an empty/missing project variable can't produce an
+      # invalid endpoint (https://s3..amazonaws.com).
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_REGION: us-east-1
     steps:
-      - node/install:
-          node-version: '14.15' 
-      - eb/setup
-      - aws-cli/setup
       - checkout
+      - restore_deps
+
+      # Requires AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY set as project
+      # environment variables in CircleCI.
       - run:
-          name: Deploy App
-          # TODO: Install, build, deploy in both apps
+          name: Check AWS credentials are set
           command: |
-            echo "# TODO: Install, build, deploy in both apps"
-            
+            missing=0
+            for v in AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY; do
+              if [ -z "${!v}" ]; then
+                echo "ERROR: $v is not set (or is empty) in CircleCI project settings."
+                missing=1
+              fi
+            done
+            exit $missing
+
+      - aws-cli/setup:
+          region: us-east-1
+
+      - run:
+          name: Install Elastic Beanstalk CLI
+          command: |
+            sudo apt-get update
+            sudo apt-get install -y pipx
+            pipx install awsebcli
+            echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$BASH_ENV"
+
+      - run:
+          name: Write EB config for the existing application
+          # .elasticbeanstalk/ is gitignored, so recreate it in CI. Written by
+          # hand instead of `eb init`, which would try to create the
+          # application (elasticbeanstalk:CreateApplication) if it can't find it.
+          # The app and environment are created once, outside CI.
+          working_directory: udagram/udagram-api
+          command: |
+            eb --version
+            mkdir -p .elasticbeanstalk
+            printf '%s\n' \
+              'branch-defaults:' \
+              '  default:' \
+              '    environment: udagram-api-env' \
+              'global:' \
+              '  application_name: udagram-api' \
+              '  default_platform: Node.js 26 running on 64bit Amazon Linux 2023' \
+              '  default_region: us-east-1' \
+              '  sc: null' \
+              '  workspace_type: Application' \
+              'deploy:' \
+              '  artifact: www/Archive.zip' \
+              > .elasticbeanstalk/config.yml
+            cat .elasticbeanstalk/config.yml
+
+      - run:
+          name: Check the EB environment is visible to these credentials
+          # Elastic Beanstalk returns an empty list (not an access error) for
+          # environments the caller can't see, which surfaces later as
+          # "Environment not Found". Fail early and say which identity is used.
+          command: |
+            aws sts get-caller-identity --query Arn --output text
+            found=$(aws elasticbeanstalk describe-environments \
+              --application-name udagram-api \
+              --environment-names udagram-api-env \
+              --query 'Environments[].[EnvironmentName,Status,Health]' \
+              --output text)
+            if [ -z "$found" ]; then
+              echo "ERROR: udagram-api-env not visible to the identity above in $AWS_REGION."
+              exit 1
+            fi
+            echo "$found"
+
+      - run:
+          name: Deploy frontend to S3
+          command: npm run frontend:deploy
+
+      - run:
+          name: Deploy API to Elastic Beanstalk
+          command: npm run api:deploy
+
 workflows:
-  udagram:
+  build-and-deploy:
     jobs:
       - build
-      - hold:
+      - deploy:
+          requires:
+            - build
           filters:
             branches:
               only:
-                - master
-          type: approval
-          requires:
-            - build
-      - deploy:
-          requires:
-            - hold
+                - udagram-project

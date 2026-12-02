@@ -1,5 +1,5 @@
-import { Component, OnInit } from '@angular/core';
-import { ModalController } from '@ionic/angular';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import { ModalController } from '@ionic/angular/lazy';
 import { AuthMenuUserComponent } from './auth-menu-user/auth-menu-user.component';
 
 import { AuthService } from '../services/auth.service';
@@ -10,29 +10,28 @@ import { AuthRegisterComponent } from '../auth-register/auth-register.component'
   selector: 'app-auth-menu-button',
   templateUrl: './auth-menu-button.component.html',
   styleUrls: ['./auth-menu-button.component.scss'],
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager
 })
-export class AuthMenuButtonComponent implements OnInit {
+export class AuthMenuButtonComponent {
+  auth = inject(AuthService);
+  modalController = inject(ModalController);
 
-  constructor(
-    private auth: AuthService,
-    public modalController: ModalController
-    ) {}
-
-  async presentmodal(ev: any) {
+  async presentmodal() {
     const modal = await this.modalController.create({
       component: AuthMenuUserComponent,
     });
     return await modal.present();
   }
 
-  async presentLogin(ev: any) {
+  async presentLogin() {
     const modal = await this.modalController.create({
       component: AuthLoginComponent,
     });
     return await modal.present();
   }
 
-  async presentRegister(ev: any) {
+  async presentRegister() {
     const modal = await this.modalController.create({
       component: AuthRegisterComponent,
     });
@@ -42,7 +41,5 @@ export class AuthMenuButtonComponent implements OnInit {
   logout() {
     this.auth.logout();
   }
-
-  ngOnInit() {}
 
 }

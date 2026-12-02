@@ -1,7 +1,7 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Validators, FormBuilder, FormGroup, FormControl } from '@angular/forms';
 
-import { ModalController } from '@ionic/angular';
+import { ModalController } from '@ionic/angular/lazy';
 
 import { AuthService } from '../services/auth.service';
 
@@ -10,16 +10,16 @@ import { AuthService } from '../services/auth.service';
   selector: 'app-auth-login',
   templateUrl: './auth-login.component.html',
   styleUrls: ['./auth-login.component.scss'],
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager
 })
 export class AuthLoginComponent implements OnInit {
+  private formBuilder = inject(FormBuilder);
+  private auth = inject(AuthService);
+  private modalController = inject(ModalController);
+
   loginForm: FormGroup;
   error: string;
-
-  constructor(
-    private formBuilder: FormBuilder,
-    private auth: AuthService,
-    private modal: ModalController
-  ) { }
 
   ngOnInit() {
     this.loginForm = this.formBuilder.group({
@@ -39,8 +39,8 @@ export class AuthLoginComponent implements OnInit {
     this.auth.login(
         this.loginForm.controls.email.value,
         this.loginForm.controls.password.value)
-      .then((user) => {
-        this.modal.dismiss();
+      .then(() => {
+        this.modalController.dismiss();
       })
       .catch((e) => {
         this.error = e.statusText;

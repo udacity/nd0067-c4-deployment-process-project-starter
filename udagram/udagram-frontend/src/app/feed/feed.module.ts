@@ -1,7 +1,7 @@
 import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
-import { IonicModule } from '@ionic/angular';
+import { IonicModule } from '@ionic/angular/lazy';
 
 import { FeedListComponent } from './feed-list/feed-list.component';
 import { FeedItemComponent } from './feed-item/feed-item.component';
@@ -10,7 +10,6 @@ import { FeedUploadButtonComponent } from './feed-upload/feed-upload-button/feed
 
 import { FeedProviderService } from './services/feed.provider.service';
 
-const entryComponents = [FeedUploadComponent];
 const components = [FeedListComponent, FeedItemComponent, FeedUploadComponent, FeedUploadButtonComponent];
 
 @NgModule({
@@ -22,7 +21,6 @@ const components = [FeedListComponent, FeedItemComponent, FeedUploadComponent, F
   ],
   declarations: components,
   exports: components,
-  entryComponents: entryComponents,
   providers: [FeedProviderService]
 })
 export class FeedModule {}

@@ -1,4 +1,4 @@
-import { Component, OnInit, Input, OnDestroy } from '@angular/core';
+import { Component, OnInit, Input, OnDestroy, inject, ChangeDetectionStrategy } from '@angular/core';
 import { FeedItem } from '../models/feed-item.model';
 import { FeedProviderService } from '../services/feed.provider.service';
 import { Subscription } from 'rxjs';
@@ -7,11 +7,14 @@ import { Subscription } from 'rxjs';
   selector: 'app-feed-list',
   templateUrl: './feed-list.component.html',
   styleUrls: ['./feed-list.component.scss'],
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager
 })
 export class FeedListComponent implements OnInit, OnDestroy {
+  private feed = inject(FeedProviderService);
+
   @Input() feedItems: FeedItem[];
   subscriptions: Subscription[] = [];
-  constructor( private feed: FeedProviderService ) { }
 
   async ngOnInit() {
     this.subscriptions.push(

@@ -1,72 +1,72 @@
-# Hosting a Full-Stack Application
+# Udagram — Hosting a Full-Stack Application on AWS
 
-### **You can use you own project completed in previous courses or use the provided Udagram app for completing this final project.**
+[![CircleCI](https://img.shields.io/badge/CI%2FCD-CircleCI-343434?logo=circleci)](.circleci/config.yml)
 
----
+Udagram is a simple photo-sharing application. Users can register, log in, browse a feed of images and post new images with a caption.
 
-In this project you will learn how to take a newly developed Full-Stack application built for a retailer and deploy it to a cloud service provider so that it is available to customers. You will use the aws console to start and configure the services the application needs such as a database to store product information and a web server allowing the site to be discovered by potential customers. You will modify your package.json scripts and replace hard coded secrets with environment variables in your code.
+This project deploys Udagram to AWS and automates the deployment with a CircleCI pipeline:
 
-After the initial setup, you will learn to interact with the services you started on aws and will deploy manually the application a first time to it. As you get more familiar with the services and interact with them through a CLI, you will gradually understand all the moving parts.
+- **Frontend:** Angular / Ionic single-page app hosted on **Amazon S3** static website hosting
+- **API:** Node.js / Express REST API hosted on **AWS Elastic Beanstalk**
+- **Database:** PostgreSQL on **Amazon RDS**
+- **Media:** uploaded images stored in **Amazon S3** via pre-signed URLs
+- **CI/CD:** **CircleCI** builds every push and deploys the `udagram-project` branch
 
-You will then register for a free account on CircleCi and connect your Github account to it. Based on the manual steps used to deploy the app, you will write a config.yml file that will make the process reproducible in CircleCi. You will set up the process to be executed automatically based when code is pushed on the main Github branch.
+## Live application
 
-The project will also include writing documentation and runbooks covering the operations of the deployment process. Those runbooks will serve as a way to communicate with future developers and anybody involved in diagnosing outages of the Full-Stack application.
+**Frontend:** <http://udagrambucket160150164995.s3-website-us-east-1.amazonaws.com>
 
-# Udagram
+## Screenshot
 
-This application is provided to you as an alternative starter project if you do not wish to host your own code done in the previous courses of this nanodegree. The udagram application is a fairly simple application that includes all the major components of a Full-Stack web application.
+![Udagram running on AWS](docs/screenshots/udagram-home.png)
 
+## Documentation
 
+| Document | Contents |
+|----------|----------|
+| [Architecture diagram](docs/architecture_diagram.md) | High-level overview of the AWS infrastructure |
+| [Pipeline diagram](docs/pipeline_diagram.md) | Overview of the CircleCI pipeline |
+| [Infrastructure description](docs/Infrastructure_description.md) | RDS, S3, Elastic Beanstalk and IAM setup |
+| [Pipeline description](docs/Pipeline_description.md) | Each step of the pipeline explained |
+| [Application dependencies](docs/Application_dependencies.md) | Runtime, tooling and package dependencies |
 
-### Dependencies
+## Project structure
 
 ```
-- Node v14.15.1 (LTS) or more recent. While older versions can work it is advisable to keep node to latest LTS version
-
-- npm 6.14.8 (LTS) or more recent, Yarn can work but was not tested for this project
-
-- AWS CLI v2, v1 can work but was not tested for this project
-
-- A RDS database running Postgres.
-
-- A S3 bucket for hosting uploaded pictures.
-
+.
+├── .circleci/config.yml      # CI/CD pipeline
+├── docs/                     # Diagrams and documentation
+├── package.json              # Root scripts used by the pipeline
+└── udagram/
+    ├── udagram-api/          # Express API (deployed to Elastic Beanstalk)
+    └── udagram-frontend/     # Angular / Ionic app (deployed to S3)
 ```
 
-### Installation
+## Running locally
 
-Provision the necessary AWS services needed for running the application:
+Requires Node.js 26 or later (see [`.nvmrc`](.nvmrc)) and a reachable PostgreSQL database.
 
-1. In AWS, provision a publicly available RDS database running Postgres. <Place holder for link to classroom article>
-1. In AWS, provision a s3 bucket for hosting the uploaded files. <Place holder for tlink to classroom article>
-1. Export the ENV variables needed or use a package like [dotnev](https://www.npmjs.com/package/dotenv)/.
-1. From the root of the repo, navigate udagram-api folder `cd starter/udagram-api` to install the node_modules `npm install`. After installation is done start the api in dev mode with `npm run dev`.
-1. Without closing the terminal in step 1, navigate to the udagram-frontend `cd starter/udagram-frontend` to intall the node_modules `npm install`. After installation is done start the api in dev mode with `npm run start`.
+1. Set the environment variables listed in [`udagram/set_env.sh`](udagram/set_env.sh) with your own values (do not commit real credentials).
+2. Install and start the API:
+   ```bash
+   npm run api:install
+   npm run api:start        # http://localhost:8080/api/v0
+   ```
+3. Install and start the frontend:
+   ```bash
+   npm run frontend:install
+   npm run frontend:start   # http://localhost:8100
+   ```
+   By default the frontend calls the deployed API. To use your local API, set `apiHost` in `udagram/udagram-frontend/src/environments/environment.ts` to `http://localhost:8080/api/v0`.
 
-## Testing
+## Deployment
 
-This project contains two different test suite: unit tests and End-To-End tests(e2e). Follow these steps to run the tests.
+Deployment runs automatically from CircleCI on pushes to the `udagram-project` branch. It needs `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` set as CircleCI project environment variables.
 
-1. `cd starter/udagram-frontend`
-1. `npm run test`
-1. `npm run e2e`
+To deploy manually with AWS credentials configured locally:
 
-There are no Unit test on the back-end
+```bash
+npm run deploy             # API to Elastic Beanstalk, then frontend to S3
+```
 
-### Unit Tests:
-
-Unit tests are using the Jasmine Framework.
-
-### End to End Tests:
-
-The e2e tests are using Protractor and Jasmine.
-
-## Built With
-
-- [Angular](https://angular.io/) - Single Page Application Framework
-- [Node](https://nodejs.org) - Javascript Runtime
-- [Express](https://expressjs.com/) - Javascript API Framework
-
-## License
-
-[License](LICENSE.txt)
+See [Pipeline description](docs/Pipeline_description.md) for details.

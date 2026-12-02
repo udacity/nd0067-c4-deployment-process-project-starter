@@ -1,8 +1,7 @@
-import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
+import { Injectable, inject } from '@angular/core';
+import { BehaviorSubject } from 'rxjs';
 import { User } from '../models/user.model';
-import { ApiService } from 'src/app/api/api.service';
-import { catchError, tap } from 'rxjs/operators';
+import { ApiService } from '../../api/api.service';
 
 const JWT_LOCALSTORE_KEY = 'jwt';
 const USER_LOCALSTORE_KEY = 'user';
@@ -11,8 +10,10 @@ const USER_LOCALSTORE_KEY = 'user';
   providedIn: 'root'
 })
 export class AuthService {
+  private api = inject(ApiService);
+
   currentUser$: BehaviorSubject<User> = new BehaviorSubject<User>(null);
-  constructor( private api: ApiService ) {
+  constructor() {
     this.initToken();
   }
 

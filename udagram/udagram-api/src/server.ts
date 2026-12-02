@@ -5,11 +5,10 @@ import { sequelize } from "./sequelize";
 
 import { IndexRouter } from "./controllers/v0/index.router";
 
-import bodyParser from "body-parser";
 import { V0_FEED_MODELS, V0_USER_MODELS } from "./controllers/v0/model.index";
 
 (async () => {
-  dotenv.config();
+  dotenv.config({ quiet: true });
   
   try {
     await sequelize.authenticate();
@@ -27,7 +26,7 @@ import { V0_FEED_MODELS, V0_USER_MODELS } from "./controllers/v0/model.index";
   const app = express();
   const port = 8080;
 
-  app.use(bodyParser.json());
+  app.use(express.json());
 
   // app.use(cors());
   // We set the CORS origin to * so that we don't need to

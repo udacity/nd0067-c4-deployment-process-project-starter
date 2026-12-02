@@ -1,27 +1,27 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 
 import { Validators, FormBuilder, FormGroup, FormControl } from '@angular/forms';
 import { FeedProviderService } from '../services/feed.provider.service';
 
-import { LoadingController, ModalController } from '@ionic/angular';
+import { LoadingController, ModalController } from '@ionic/angular/lazy';
 
 
 @Component({
   selector: 'app-feed-upload',
   templateUrl: './feed-upload.component.html',
   styleUrls: ['./feed-upload.component.scss'],
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager
 })
 export class FeedUploadComponent implements OnInit {
+  private feed = inject(FeedProviderService);
+  private formBuilder = inject(FormBuilder);
+  private loadingController = inject(LoadingController);
+  private modalController = inject(ModalController);
+
   previewDataUrl;
   file: File;
   uploadForm: FormGroup;
-
-  constructor(
-    private feed: FeedProviderService,
-    private formBuilder: FormBuilder,
-    private loadingController: LoadingController,
-    private modalController: ModalController
-  ) { }
 
   ngOnInit() {
     this.uploadForm = this.formBuilder.group({
@@ -39,7 +39,7 @@ export class FeedUploadComponent implements OnInit {
   }
 
   selectImage(event) {
-    const file = event.srcElement.files;
+    const file = event.target.files;
 
     if (!file) {
       return;
@@ -55,7 +55,7 @@ export class FeedUploadComponent implements OnInit {
 
     if (!this.uploadForm.valid || !this.file) { return; }
     this.feed.uploadFeedItem(this.uploadForm.controls.caption.value, this.file)
-      .then((result) => {
+      .then(() => {
         this.modalController.dismiss();
         this.loadingController.dismiss();
       });
