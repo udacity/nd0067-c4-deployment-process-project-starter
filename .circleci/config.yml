@@ -114,6 +114,8 @@ jobs:
               '  default_region: us-east-1' \
               '  sc: null' \
               '  workspace_type: Application' \
+              'deploy:' \
+              '  artifact: www/Archive.zip' \
               > .elasticbeanstalk/config.yml
             cat .elasticbeanstalk/config.yml
 
