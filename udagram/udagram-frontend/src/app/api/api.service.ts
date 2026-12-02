@@ -28,7 +28,9 @@ export class ApiService {
   }
 
   setAuthToken(token) {
-    this.httpOptions.headers = this.httpOptions.headers.append('Authorization', `jwt ${token}`);
+    // set, not append: append adds a second Authorization value on every
+    // login ("jwt A, jwt B"), which the API rejects as a malformed token (401).
+    this.httpOptions.headers = this.httpOptions.headers.set('Authorization', `jwt ${token}`);
     this.token = token;
   }
 
