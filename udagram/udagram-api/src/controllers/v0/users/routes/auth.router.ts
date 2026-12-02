@@ -1,17 +1,14 @@
-import {Router, Request, Response} from 'express';
+import {Router, Request, Response, NextFunction} from 'express';
 
 import {User} from '../models/User';
 import * as c from '../../../../config/config';
 
-// import * as bcrypt from 'bcrypt';
 import * as jwt from 'jsonwebtoken';
-import {NextFunction} from 'connect';
 
 import * as EmailValidator from 'email-validator';
-import {config} from 'bluebird';
 
 const router: Router = Router();
-var bcrypt = require('bcryptjs');
+import bcrypt from 'bcryptjs';
 
 async function generatePassword(plainTextPassword: string): Promise<string> {
   const saltRounds = 10;
@@ -38,7 +35,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   }
 
   const token = tokenBearer[1];
-  return jwt.verify(token, c.config.jwt.secret, (err, decoded) => {
+  return jwt.verify(token, c.config.jwt.secret, (err) => {
     if (err) {
       return res.status(500).send({auth: false, message: 'Failed to authenticate.'});
     }
@@ -99,7 +96,6 @@ router.post('/', async (req: Request, res: Response) => {
 
   const generatedHash = await generatePassword(plainTextPassword);
 
-  //@ts-ignore
   const newUser = await new User({
     email: email,
     passwordHash: generatedHash,
