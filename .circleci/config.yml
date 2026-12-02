@@ -1,4 +1,6 @@
-# CircleCI pipeline: install and build the contacts frontend and backend.
+# CircleCI pipeline: install, build and deploy Udagram.
+#   - Frontend (Angular/Ionic) -> S3 static site
+#   - API (Express/TypeScript)  -> Elastic Beanstalk
 # See: https://circleci.com/docs/reference/configuration-reference/
 version: 2.1
 
@@ -8,58 +10,65 @@ orbs:
 executors:
   node:
     docker:
-      # Node 16: react-scripts 1.0.7 (webpack 2) fails on Node 17+ due to OpenSSL 3.
-      - image: cimg/node:16.20
+      # Both packages declare "engines": { "node": ">=26" }.
+      - image: cimg/node:26.13
+
+commands:
+  restore_deps:
+    steps:
+      - restore_cache:
+          keys:
+            - deps-v2-{{ checksum "udagram/udagram-frontend/package-lock.json" }}-{{ checksum "udagram/udagram-api/package-lock.json" }}
+            - deps-v2-
 
 jobs:
   build:
     executor: node
     steps:
       - checkout
-
-      - restore_cache:
-          keys:
-            - deps-v1-{{ checksum "reactnd-contacts-complete/package.json" }}-{{ checksum "reactnd-contacts-server/package.json" }}
-            - deps-v1-
+      - restore_deps
 
       - run:
           name: Install frontend dependencies
           command: npm run frontend:install
 
       - run:
-          name: Install backend dependencies
-          command: npm run backend:install
+          name: Install API dependencies
+          command: npm run api:install
 
       - save_cache:
-          key: deps-v1-{{ checksum "reactnd-contacts-complete/package.json" }}-{{ checksum "reactnd-contacts-server/package.json" }}
+          key: deps-v2-{{ checksum "udagram/udagram-frontend/package-lock.json" }}-{{ checksum "udagram/udagram-api/package-lock.json" }}
           paths:
-            - reactnd-contacts-complete/node_modules
-            - reactnd-contacts-server/node_modules
+            - udagram/udagram-frontend/node_modules
+            - udagram/udagram-api/node_modules
+
+      - run:
+          name: Lint frontend
+          command: npm run frontend:lint
 
       - run:
           name: Build frontend
           command: npm run frontend:build
 
       - run:
-          name: Build backend
-          command: npm run backend:build
-
-      # Hand the built frontend to the deploy job.
-      - persist_to_workspace:
-          root: .
-          paths:
-            - reactnd-contacts-complete/build
+          name: Build API
+          # The API build copies .elasticbeanstalk into www/; it is gitignored,
+          # so create an empty one for the build-only job.
+          command: |
+            mkdir -p udagram/udagram-api/.elasticbeanstalk
+            npm run api:build
 
   deploy:
     executor: node
     environment:
-      # The S3 bucket lives in us-east-1. Set here so an empty/missing project
-      # variable can't produce an invalid endpoint (https://s3..amazonaws.com).
+      # Set here so an empty/missing project variable can't produce an
+      # invalid endpoint (https://s3..amazonaws.com).
       AWS_DEFAULT_REGION: us-east-1
+      AWS_REGION: us-east-1
     steps:
       - checkout
-      - attach_workspace:
-          at: .
+      - restore_deps
+
       # Requires AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY set as project
       # environment variables in CircleCI.
       - run:
@@ -73,19 +82,45 @@ jobs:
               fi
             done
             exit $missing
+
       - aws-cli/setup:
           region: us-east-1
+
+      - run:
+          name: Install Elastic Beanstalk CLI
+          command: |
+            sudo apt-get update
+            sudo apt-get install -y pipx
+            pipx install awsebcli
+            echo 'export PATH="$HOME/.local/bin:$PATH"' >> "$BASH_ENV"
+
+      - run:
+          name: Initialise EB application
+          # .elasticbeanstalk/ is gitignored, so recreate it in CI.
+          working_directory: udagram/udagram-api
+          command: |
+            eb --version
+            eb init udagram-api \
+              --platform "Node.js 26 running on 64bit Amazon Linux 2023" \
+              --region us-east-1
+
       - run:
           name: Deploy frontend to S3
           command: npm run frontend:deploy
+
       - run:
-          name: Deploy backend to eb
-          command: npm run backend:deploy
+          name: Deploy API to Elastic Beanstalk
+          command: npm run api:deploy
 
 workflows:
-  build:
+  build-and-deploy:
     jobs:
       - build
       - deploy:
           requires:
             - build
+          filters:
+            branches:
+              only:
+                - master
+                - udagram-project
