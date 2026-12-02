@@ -6,5 +6,5 @@ export const environment = {
   production: true,
   appName: "Udagram",
   apiHost:
-    "https://http://udagram-api-env.eba-yb2nshcm.us-east-1.elasticbeanstalk.com/api/v0",
+    "http://udagram-api-env.eba-yb2nshcm.us-east-1.elasticbeanstalk.com/api/v0",
 };
