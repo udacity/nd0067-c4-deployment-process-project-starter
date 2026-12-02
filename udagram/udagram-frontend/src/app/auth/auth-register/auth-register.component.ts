@@ -1,24 +1,24 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, inject, ChangeDetectionStrategy } from '@angular/core';
 import { Validators, FormBuilder, FormGroup, FormControl } from '@angular/forms';
 import { AuthService } from '../services/auth.service';
 import { User } from '../models/user.model';
-import { ModalController } from '@ionic/angular';
+import { ModalController } from '@ionic/angular/lazy';
 
 @Component({
   selector: 'app-auth-register',
   templateUrl: './auth-register.component.html',
   styleUrls: ['./auth-register.component.scss'],
+  standalone: false,
+  changeDetection: ChangeDetectionStrategy.Eager
 })
 export class AuthRegisterComponent implements OnInit {
+  private formBuilder = inject(FormBuilder);
+  private auth = inject(AuthService);
+  private modalController = inject(ModalController);
+
 
   registerForm: FormGroup;
   error: string;
-
-  constructor(
-    private formBuilder: FormBuilder,
-    private auth: AuthService,
-    private modal: ModalController
-  ) { }
 
   ngOnInit() {
     this.registerForm = this.formBuilder.group({
@@ -46,8 +46,8 @@ export class AuthRegisterComponent implements OnInit {
     };
 
     this.auth.register(newuser, this.registerForm.controls.password.value)
-              .then((user) => {
-                this.modal.dismiss();
+              .then(() => {
+                this.modalController.dismiss();
               })
              .catch((e) => {
               this.error = e.statusText;

@@ -1,28 +1,21 @@
-<!-- display login and register buttons if user is logged in -->
-<ion-item-group
-  *ngIf=" !( auth.currentUser$ | async ) ">
-    <ion-button 
-    color="secondary" 
-    (click)="presentRegister()">
+@if (auth.currentUser$ | async; as user) {
+  <!-- display the user's email and a logout button if user is logged in -->
+  <ion-item-group>
+    <ion-button color="secondary">
+      {{ user.email }}
+    </ion-button>
+    <ion-button (click)="logout()" color="primary">
+      Log Out
+    </ion-button>
+  </ion-item-group>
+} @else {
+  <!-- display login and register buttons if user is not logged in -->
+  <ion-item-group>
+    <ion-button color="secondary" (click)="presentRegister()">
       Register
     </ion-button>
-    <ion-button 
-    (click)="presentLogin()"
-    color="primary">
-     Log In
+    <ion-button (click)="presentLogin()" color="primary">
+      Log In
     </ion-button>
-</ion-item-group>
-
-<!-- display the avatar if user is logged in -->
-<ion-item-group
-  *ngIf=" ( auth.currentUser$ | async ) ">
-  <ion-button 
-  color="secondary">
-    {{( auth.currentUser$ | async ).email }}
-  </ion-button>
-  <ion-button 
-  (click)="logout()"
-  color="primary">
-    Log Out
-  </ion-button>
-</ion-item-group>
+  </ion-item-group>
+}

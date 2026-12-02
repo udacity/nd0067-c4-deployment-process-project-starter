@@ -1,6 +1,7 @@
-import { Injectable } from '@angular/core';
+import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpHeaders, HttpRequest, HttpEvent } from '@angular/common/http';
 import { environment } from '../../environments/environment';
+import { firstValueFrom } from 'rxjs';
 import { map } from 'rxjs/operators';
 
 const API_HOST = environment.apiHost;
@@ -9,14 +10,13 @@ const API_HOST = environment.apiHost;
   providedIn: 'root'
 })
 export class ApiService {
+  private http = inject(HttpClient);
+
   httpOptions = {
     headers: new HttpHeaders({'Content-Type': 'application/json'})
   };
 
   token: string;
-
-  constructor(private http: HttpClient) {
-  }
 
   static handleError(error: Error) {
     alert(error.message);
@@ -36,8 +36,7 @@ export class ApiService {
     const url = `${API_HOST}${endpoint}`;
     const req = this.http.get(url, this.httpOptions).pipe(map(ApiService.extractData));
 
-    return req
-            .toPromise()
+    return firstValueFrom(req)
             .catch((e) => {
               ApiService.handleError(e);
               throw e;
@@ -46,8 +45,7 @@ export class ApiService {
 
   post(endpoint, data): Promise<any> {
     const url = `${API_HOST}${endpoint}`;
-    return this.http.post<HttpEvent<any>>(url, data, this.httpOptions)
-            .toPromise()
+    return firstValueFrom(this.http.post<HttpEvent<any>>(url, data, this.httpOptions))
             .catch((e) => {
               ApiService.handleError(e);
               throw e;

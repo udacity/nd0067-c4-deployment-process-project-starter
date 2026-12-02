@@ -1,5 +1,5 @@
-import { Injectable } from '@angular/core';
-import { FeedItem, feedItemMocks } from '../models/feed-item.model';
+import { Injectable, inject } from '@angular/core';
+import { FeedItem } from '../models/feed-item.model';
 import { BehaviorSubject } from 'rxjs';
 
 import { ApiService } from '../../api/api.service';
@@ -8,9 +8,9 @@ import { ApiService } from '../../api/api.service';
   providedIn: 'root'
 })
 export class FeedProviderService {
-  currentFeed$: BehaviorSubject<FeedItem[]> = new BehaviorSubject<FeedItem[]>([]);
+  private api = inject(ApiService);
 
-  constructor(private api: ApiService) { }
+  currentFeed$: BehaviorSubject<FeedItem[]> = new BehaviorSubject<FeedItem[]>([]);
 
   async getFeed(): Promise<BehaviorSubject<FeedItem[]>> {
     const req = await this.api.get('/feed');
